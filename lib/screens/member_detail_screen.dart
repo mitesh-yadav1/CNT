@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../app_text.dart';
 import '../main.dart' show kBrand, kCard;
 import '../models.dart';
+import '../theme.dart';
 import 'timer_view.dart' show fmtMs;
 
 class MemberDetailScreen extends StatefulWidget {
@@ -255,7 +256,12 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
         (_historyReport ?? _report)?.days ?? const <MemberDayRecord>[];
 
     return Scaffold(
+      backgroundColor: YptColors.bg,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.chevron_left, size: 28),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(
             m.nickname.isNotEmpty ? m.nickname : text('member_stats_title')),
         actions: [
@@ -285,7 +291,9 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
           ),
         ],
       ),
-      body: ListView(
+      body: YptConstrainedBody(
+        maxWidth: 640,
+        child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
@@ -572,6 +580,7 @@ class _MemberDetailScreenState extends State<MemberDetailScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

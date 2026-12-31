@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../app_state.dart';
 import '../app_text.dart';
 import '../main.dart' show kBrand;
+import '../theme.dart';
 import 'forgot_password_screen.dart';
 import 'language_settings.dart';
 import 'signup_screen.dart';
@@ -29,7 +30,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final st = context.watch<AppState>();
     String text(String key) => AppText.text(st.languageCode, key);
     return Scaffold(
-      appBar: AppBar(actions: const [LanguageSettingsButton()]),
+      backgroundColor: YptColors.bg,
+      appBar: AppBar(
+        backgroundColor: YptColors.bg,
+        actions: const [LanguageSettingsButton()],
+      ),
       body: Center(
         child: SingleChildScrollView(
           child: SizedBox(
@@ -40,24 +45,20 @@ class _LoginScreenState extends State<LoginScreen> {
               children: [
                 Center(
                   child: Container(
-                    width: 84,
-                    height: 84,
+                    width: 82,
+                    height: 82,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [kBrand, Color(0xFFF08A3E)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
+                      color: kBrand,
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                            color: kBrand.withValues(alpha: 0.4),
+                            color: kBrand.withValues(alpha: 0.28),
                             blurRadius: 24,
                             offset: const Offset(0, 8))
                       ],
                     ),
                     child: const Icon(Icons.play_arrow_rounded,
-                        color: Colors.white, size: 48),
+                        color: Color(0xFF111111), size: 50),
                   ),
                 ),
                 const SizedBox(height: 24),
@@ -115,7 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     backgroundColor: kBrand,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(26)),
                   ),
                   child: st.loading
                       ? const SizedBox(
@@ -143,7 +144,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     side: BorderSide(color: kBrand.withValues(alpha: 0.6)),
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12)),
+                        borderRadius: BorderRadius.circular(26)),
                   ),
                   child: Text(
                     text('create_account'),

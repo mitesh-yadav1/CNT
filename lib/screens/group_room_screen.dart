@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../app_text.dart';
 import '../models.dart';
 import '../main.dart' show kBrand, kCard;
+import '../theme.dart';
 import 'timer_view.dart' show fmtMs;
 import 'group_chat_screen.dart';
 import 'group_password_dialog.dart';
@@ -146,7 +147,12 @@ class _GroupRoomScreenState extends State<GroupRoomScreen> {
         ? '${g.joinedCount}/${g.memberCount}'
         : '${g.memberCount}';
     return Scaffold(
+      backgroundColor: YptColors.bg,
       appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.chevron_left, size: 28),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
         title: Text(g.title),
         actions: [
           if (isJoined) ...[
@@ -194,7 +200,9 @@ class _GroupRoomScreenState extends State<GroupRoomScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: YptConstrainedBody(
+        maxWidth: 640,
+        child: Column(
         children: [
           // 그룹 헤더
           Container(
@@ -350,10 +358,10 @@ class _GroupRoomScreenState extends State<GroupRoomScreen> {
                                 width: 12,
                                 height: 12,
                                 decoration: BoxDecoration(
-                                  color: Colors.greenAccent,
+                                  color: YptColors.studyingGreen,
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                      color: const Color(0xFF0D0D0F), width: 2),
+                                      color: YptColors.bg, width: 2),
                                 ),
                               ),
                             ),
@@ -412,6 +420,7 @@ class _GroupRoomScreenState extends State<GroupRoomScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

@@ -65,6 +65,214 @@ class AppState extends ChangeNotifier {
   Map<int, int> subjectTimesById = {};
   Map<String, int> subjectTimes = {};
 
+  // Local persisted Countdowns & To-Do items (YPT Android UI tabs/modals).
+  List<CountdownItem> countdowns = [];
+  List<TodoItem> todos = [];
+  int? _loadedLocalExtrasUserId;
+
+  // Groups sort filter tab ('new' | 'study_time')
+  List<Group> activeGroupList = [];
+  bool activeGroupsLoading = false;
+
+  CountdownItem? get mainCountdown {
+    if (countdowns.isEmpty) return null;
+    for (final item in countdowns) {
+      if (item.isMain) return item;
+    }
+    return countdowns.first;
+  }
+
+  Future<void> ensureLocalExtrasLoaded() async {
+    final uid = api.currentUserId ?? 0;
+    if (_loadedLocalExtrasUserId == uid && uid != 0) return;
+    final sp = await SharedPreferences.getInstance();
+    final cdRaw = sp.getString('ypt_countdowns_$uid');
+    if (cdRaw != null && cdRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(cdRaw);
+        if (decoded is List) {
+          countdowns = decoded
+              .whereType<Map>()
+              .map((e) => CountdownItem.fromJson(e.cast<String, dynamic>()))
+              .where((e) => e.title.trim().isNotEmpty)
+              .toList();
+        }
+      } catch (_) {}
+    } else {
+      countdowns = [];
+    }
+    final tdRaw = sp.getString('ypt_todos_$uid');
+    if (tdRaw != null && tdRaw.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(tdRaw);
+        if (decoded is List) {
+          todos = decoded
+              .whereType<Map>()
+              .map((e) => TodoItem.fromJson(e.cast<String, dynamic>()))
+              .where((e) => e.title.trim().isNotEmpty)
+              .toList();
+        }
+      } catch (_) {}
+    } else {
+      todos = [];
+    }
+    _loadedLocalExtrasUserId = uid;
+    notifyListeners();
+  }
+
+  Future<void> _persistCountdowns() async {
+    final uid = api.currentUserId ?? 0;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString(
+        'ypt_countdowns_$uid',
+        jsonEncode(countdowns.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _persistTodos() async {
+    final uid = api.currentUserId ?? 0;
+    try {
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString(
+        'ypt_todos_$uid',
+        jsonEncode(todos.map((e) => e.toJson()).toList()),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> addOrUpdateCountdown({
+    String? id,
+    required String title,
+    required DateTime targetDate,
+    bool isMain = false,
+  }) async {
+    await ensureLocalExtrasLoaded();
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    final targetId = id ?? 'cd_${DateTime.now().microsecondsSinceEpoch}';
+    final makeMain = isMain || countdowns.isEmpty;
+    final updated = <CountdownItem>[];
+    var replaced = false;
+    for (final item in countdowns) {
+      if (item.id == targetId) {
+        updated.add(CountdownItem(
+          id: targetId,
+          title: trimmed,
+          targetDate: targetDate,
+          isMain: makeMain,
+        ));
+        replaced = true;
+      } else {
+        updated.add(makeMain ? item.copyWith(isMain: false) : item);
+      }
+    }
+    if (!replaced) {
+      updated.add(CountdownItem(
+        id: targetId,
+        title: trimmed,
+        targetDate: targetDate,
+        isMain: makeMain,
+      ));
+    }
+    countdowns = updated;
+    notifyListeners();
+    await _persistCountdowns();
+  }
+
+  Future<void> setMainCountdown(String id) async {
+    countdowns = [
+      for (final c in countdowns) c.copyWith(isMain: c.id == id),
+    ];
+    notifyListeners();
+    await _persistCountdowns();
+  }
+
+  Future<void> deleteCountdown(String id) async {
+    countdowns = countdowns.where((c) => c.id != id).toList();
+    if (countdowns.isNotEmpty && !countdowns.any((c) => c.isMain)) {
+      countdowns[0] = countdowns[0].copyWith(isMain: true);
+    }
+    notifyListeners();
+    await _persistCountdowns();
+  }
+
+  Future<void> addTodo({
+    required String title,
+    String category = '',
+    DateTime? dueDate,
+  }) async {
+    await ensureLocalExtrasLoaded();
+    final trimmed = title.trim();
+    if (trimmed.isEmpty) return;
+    todos = [
+      TodoItem(
+        id: 'td_${DateTime.now().microsecondsSinceEpoch}',
+        title: trimmed,
+        category: category.trim(),
+        dueDate: dueDate,
+        done: false,
+      ),
+      ...todos,
+    ];
+    notifyListeners();
+    await _persistTodos();
+  }
+
+  Future<void> toggleTodo(String id) async {
+    todos = [
+      for (final t in todos)
+        if (t.id == id) t.copyWith(done: !t.done) else t,
+    ];
+    notifyListeners();
+    await _persistTodos();
+  }
+
+  Future<void> deleteTodo(String id) async {
+    todos = todos.where((t) => t.id != id).toList();
+    notifyListeners();
+    await _persistTodos();
+  }
+
+  Future<List<DaySessionLog>> fetchDaySessions(String date, {int? memberId}) =>
+      api.dayLogSessions(date, memberId: memberId);
+
+  Future<MemberRangeReport?> fetchMyMonthLogs(DateTime monthStart) async {
+    final uid = api.currentUserId;
+    if (uid == null || uid <= 0 || api.jwt == null) return null;
+    final start = DateTime(monthStart.year, monthStart.month, 1);
+    final end = DateTime(monthStart.year, monthStart.month + 1, 1);
+    return fetchMemberRangeDays(uid, start: start, end: end);
+  }
+
+  Future<void> loadActiveGroups({int page = 1}) async {
+    final currentUser = user;
+    final epoch = _authEpoch;
+    if (currentUser == null || activeGroupsLoading) return;
+    activeGroupsLoading = true;
+    notifyListeners();
+    try {
+      final result = await api.activeGroups(currentUser.countryId, page: page);
+      if (user != null && epoch == _authEpoch) {
+        if (page == 1) {
+          activeGroupList = result;
+        } else {
+          final seen = activeGroupList.map((g) => g.id).toSet();
+          activeGroupList = [
+            ...activeGroupList,
+            for (final g in result)
+              if (seen.add(g.id)) g,
+          ];
+        }
+      }
+    } catch (_) {
+    } finally {
+      activeGroupsLoading = false;
+      if (epoch == _authEpoch) notifyListeners();
+    }
+  }
+
   /// 오늘 총 공부시간 = 과목별 합(타이머+수동추가 포함, dl.sm+dl.ad와 일치).
   /// 과목별 데이터 없으면 dl.sm 폴백.
   int get todayStudyMs {
@@ -1150,6 +1358,11 @@ class AppState extends ChangeNotifier {
     _alertedNotificationIds.clear();
     _notifiedUnreadByGroup = {};
     _loadedAlertStateUserId = null;
+    _loadedLocalExtrasUserId = null;
+    countdowns = [];
+    todos = [];
+    activeGroupList = [];
+    activeGroupsLoading = false;
     notificationsLoading = false;
     notificationsError = null;
     subjectTimesById = {};

@@ -1,0 +1,57 @@
+name: Build Windows UI
+
+on:
+  push:
+    branches:
+      - codex/ypt-chat-reactions-replies-rank
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Analyze, Test & Build Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.44.1
+          cache: true
+
+      - name: Show Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Run unit and widget tests
+        run: flutter test --reporter expanded
+
+      - name: Build Windows release
+        run: flutter build windows --release
+
+      - name: Package Windows x64 zip
+        shell: pwsh
+        run: |
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath cnt-windows-x64-ypt-ui.zip -Force
+          $hash = (Get-FileHash -Algorithm SHA256 cnt-windows-x64-ypt-ui.zip).Hash.ToLowerInvariant()
+          "$hash  cnt-windows-x64-ypt-ui.zip" | Out-File cnt-windows-x64-ypt-ui.zip.sha256 -Encoding ascii
+
+      - name: Upload Windows build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cnt-windows-x64-ypt-ui
+          path: |
+            cnt-windows-x64-ypt-ui.zip
+            cnt-windows-x64-ypt-ui.zip.sha256
+          retention-days: 30

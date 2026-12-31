@@ -126,7 +126,13 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         : _categories.first.id;
 
     return Scaffold(
-      appBar: AppBar(title: Text(text('create_group'))),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.chevron_left, size: 28),
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+        title: Text(text('create_group')),
+      ),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -326,7 +332,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                     backgroundColor: kBrand,
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(26),
                     ),
                   ),
                   child: _submitting

@@ -5,6 +5,7 @@ import '../app_state.dart';
 import '../app_text.dart';
 import '../models.dart';
 import '../main.dart' show kBrand, kCard;
+import '../theme.dart';
 
 class GroupChatScreen extends StatefulWidget {
   final Group group;
@@ -333,7 +334,12 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+        backgroundColor: YptColors.bg,
         appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.chevron_left, size: 28),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
           title: Text('${widget.group.title} ${_t('group_chat')}'),
           actions: [
             IconButton(
@@ -494,17 +500,35 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
       controller: _listController,
       padding: const EdgeInsets.all(16),
       itemCount: _messages.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final message = _messages[index];
-        return Container(
-          key: message.id.isNotEmpty ? ValueKey(message.id) : null,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: kCard,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
+        final isMine = message.senderUserId > 0 &&
+            message.senderUserId == context.read<AppState>().currentUserId;
+        return Align(
+          alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: (MediaQuery.sizeOf(context).width * 0.84).clamp(240.0, 520.0),
+            ),
+            child: Container(
+              key: message.id.isNotEmpty ? ValueKey(message.id) : null,
+              padding: const EdgeInsets.fromLTRB(13, 10, 13, 8),
+              decoration: BoxDecoration(
+                color: isMine ? YptColors.orangeTint : kCard,
+                borderRadius: BorderRadius.only(
+                  topLeft: const Radius.circular(16),
+                  topRight: const Radius.circular(16),
+                  bottomLeft: Radius.circular(isMine ? 16 : 4),
+                  bottomRight: Radius.circular(isMine ? 4 : 16),
+                ),
+                border: isMine
+                    ? Border.all(
+                        color: YptColors.orange.withValues(alpha: 0.25),
+                        width: 0.8)
+                    : null,
+              ),
+              child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               if (message.replyTo != null) ...[
@@ -629,6 +653,8 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                   ),
                 ),
             ],
+          ),
+            ),
           ),
         );
       },

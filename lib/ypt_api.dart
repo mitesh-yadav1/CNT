@@ -420,6 +420,135 @@ class YptApi {
     return SubjectTimeSnapshot(byId: byId, byTitle: byTitle);
   }
 
+  /// GET /logs/day?date= — extracts individual timestamped study sessions when available.
+  Future<List<DaySessionLog>> dayLogSessions(
+    String date, {
+    int? memberId,
+  }) async {
+    final query = memberId != null && memberId > 0
+        ? '/logs/day?date=$date&memberID=$memberId'
+        : '/logs/day?date=$date';
+    final r = await _get(query);
+    _ensureOk(r, 'logs/day');
+    final j = _decodeObject(r);
+    final dl = j['dl'];
+    final subjectBooks = mapListValue(j['sbs']);
+    final titleByIndex = <int, String>{};
+    for (var i = 0; i < subjectBooks.length; i++) {
+      final title = firstStringValue(subjectBooks[i], const ['t', 'title']);
+      if (title != null && title.trim().isNotEmpty) titleByIndex[i] = title;
+    }
+
+    DateTime? parseTime(Object? raw) {
+      if (raw == null) return null;
+      if (raw is int) {
+        if (raw <= 0) return null;
+        return DateTime.fromMillisecondsSinceEpoch(
+          raw > 1000000000000 ? raw : raw * 1000,
+          isUtc: true,
+        ).toLocal();
+      }
+      if (raw is num) {
+        final v = raw.toInt();
+        if (v <= 0) return null;
+        return DateTime.fromMillisecondsSinceEpoch(
+          v > 1000000000000 ? v : v * 1000,
+          isUtc: true,
+        ).toLocal();
+      }
+      final s = raw.toString().trim();
+      if (s.isEmpty) return null;
+      final asInt = int.tryParse(s);
+      if (asInt != null && asInt > 100000000) {
+        return DateTime.fromMillisecondsSinceEpoch(
+          asInt > 1000000000000 ? asInt : asInt * 1000,
+          isUtc: true,
+        ).toLocal();
+      }
+      return DateTime.tryParse(s)?.toLocal();
+    }
+
+    final sessions = <DaySessionLog>[];
+    void parseList(Object? rawList) {
+      for (final entry in mapListValue(rawList)) {
+        final directTitle = firstStringValue(entry, const [
+          'subject',
+          'subjectName',
+          'subjectTitle',
+          'title',
+          'tt',
+          't',
+        ]);
+        final sb = entry['sb'];
+        String title = directTitle ?? '';
+        if (title.isEmpty && sb is String) title = sb;
+        if (title.isEmpty) {
+          final idx = intOrNull(entry['sbi']) ??
+              intOrNull(entry['subjectIndex']) ??
+              intOrNull(sb);
+          if (idx != null) title = titleByIndex[idx] ?? '';
+        }
+        final started = parseTime(
+          entry['startedAt'] ??
+              entry['startAt'] ??
+              entry['start'] ??
+              entry['st'] ??
+              entry['from'],
+        );
+        final ended = parseTime(
+          entry['endedAt'] ??
+              entry['endAt'] ??
+              entry['end'] ??
+              entry['et'] ??
+              entry['to'],
+        );
+        var dur = firstIntValue(entry, const [
+          'sm',
+          'studyMs',
+          'studyTime',
+          'durationMs',
+          'duration',
+          'ms',
+          'sd',
+        ]);
+        if (dur <= 0 && started != null && ended != null) {
+          final diff = ended.difference(started).inMilliseconds;
+          if (diff > 0 && diff <= 24 * 60 * 60 * 1000) dur = diff;
+        }
+        if (dur <= 0 && started == null) continue;
+        final colorVal = intOrNull(entry['co'] ?? entry['c']);
+        final isManual = boolValue(entry['ad'] ?? entry['isManual'] ?? entry['mn']);
+        sessions.add(DaySessionLog(
+          subjectTitle: title.isEmpty ? 'Study' : title,
+          durationMs: dur,
+          startedAt: started,
+          endedAt: ended ??
+              (started != null && dur > 0
+                  ? started.add(Duration(milliseconds: dur))
+                  : null),
+          colorValue: colorVal,
+          isManual: isManual,
+        ));
+      }
+    }
+
+    if (dl is Map<String, dynamic>) {
+      parseList(dl['ts']);
+      parseList(dl['ls']);
+    }
+    if (sessions.isEmpty) {
+      parseList(j['ts']);
+      parseList(j['ls']);
+    }
+    sessions.sort((a, b) {
+      if (a.startedAt == null && b.startedAt == null) return 0;
+      if (a.startedAt == null) return 1;
+      if (b.startedAt == null) return -1;
+      return a.startedAt!.compareTo(b.startedAt!);
+    });
+    return sessions;
+  }
+
   /// GET /group/list-new-2 — 둘러보기(신규) 그룹 목록. 응답 {s, gs:[...]}.
   Future<List<Group>> browseGroups(int countryId, {int page = 1}) async {
     final r = await _get(

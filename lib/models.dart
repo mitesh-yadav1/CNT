@@ -357,6 +357,12 @@ class Group {
   final bool hasPassword; // hp (비밀번호 여부)
   final bool isMember; // im
   final int waitingCount; // wc (승인 대기 인원)
+  final int? goalHours; // gt / goalTime
+  final int? attendancePct; // ar / at
+  final int? studyTimeMs; // st / tsm / sm
+  final String startedAt; // sa / ca / createdAt
+  final bool isCam; // ic / isCam
+  final bool promoted; // p / pr
 
   Group({
     required this.id,
@@ -369,6 +375,12 @@ class Group {
     this.hasPassword = false,
     this.isMember = false,
     this.waitingCount = 0,
+    this.goalHours,
+    this.attendancePct,
+    this.studyTimeMs,
+    this.startedAt = '',
+    this.isCam = false,
+    this.promoted = false,
   });
 
   factory Group.fromJson(Map<String, dynamic> j) => Group(
@@ -382,6 +394,14 @@ class Group {
         hasPassword: boolValue(j['hp']),
         isMember: boolValue(j['im']),
         waitingCount: intValue(j['wc']),
+        goalHours: intOrNull(j['gt'] ?? j['goalTime'] ?? j['g']),
+        attendancePct: intOrNull(j['ar'] ?? j['at'] ?? j['attendance']),
+        studyTimeMs: intOrNull(j['tsm'] ?? j['sm'] ?? j['studyTime']),
+        startedAt: firstStringValue(
+                j, const ['sa', 'ca', 'createdAt', 'created_at']) ??
+            '',
+        isCam: boolValue(j['ic'] ?? j['isCam']),
+        promoted: boolValue(j['pr'] ?? j['promoted'] ?? j['p']),
       );
 }
 
@@ -920,4 +940,137 @@ class SignInOk extends SignInResult {
 class SignInError extends SignInResult {
   final String code; // c — 113=계정/비번오류 등
   SignInError(this.code);
+}
+
+/// Individual study session extracted from `/logs/day` (`ls`/`ts`) when timestamps exist.
+class DaySessionLog {
+  final String subjectTitle;
+  final int durationMs;
+  final DateTime? startedAt;
+  final DateTime? endedAt;
+  final int? colorValue;
+  final bool isManual;
+
+  const DaySessionLog({
+    required this.subjectTitle,
+    required this.durationMs,
+    this.startedAt,
+    this.endedAt,
+    this.colorValue,
+    this.isManual = false,
+  });
+}
+
+/// Local persisted countdown item (e.g. "JEE Mains", target date, Main pill badge).
+class CountdownItem {
+  final String id;
+  final String title;
+  final DateTime targetDate;
+  final bool isMain;
+
+  const CountdownItem({
+    required this.id,
+    required this.title,
+    required this.targetDate,
+    this.isMain = false,
+  });
+
+  int daysRemaining([DateTime? now]) {
+    final base = now ?? DateTime.now();
+    final today = DateTime(base.year, base.month, base.day);
+    final target = DateTime(targetDate.year, targetDate.month, targetDate.day);
+    return target.difference(today).inDays;
+  }
+
+  String dLabel([DateTime? now]) {
+    final diff = daysRemaining(now);
+    if (diff == 0) return 'D-Day';
+    if (diff > 0) return 'D-$diff';
+    return 'D+${-diff}';
+  }
+
+  CountdownItem copyWith({
+    String? title,
+    DateTime? targetDate,
+    bool? isMain,
+  }) =>
+      CountdownItem(
+        id: id,
+        title: title ?? this.title,
+        targetDate: targetDate ?? this.targetDate,
+        isMain: isMain ?? this.isMain,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'targetDate': targetDate.toIso8601String(),
+        'isMain': isMain,
+      };
+
+  factory CountdownItem.fromJson(Map<String, dynamic> j) => CountdownItem(
+        id: stringValue(j['id']),
+        title: stringValue(j['title']),
+        targetDate:
+            DateTime.tryParse(stringValue(j['targetDate'])) ?? DateTime.now(),
+        isMain: boolValue(j['isMain']),
+      );
+}
+
+/// Local persisted To-Do item for the YPT Android To-Do tab.
+class TodoItem {
+  final String id;
+  final String title;
+  final String category;
+  final DateTime? dueDate;
+  final bool done;
+
+  const TodoItem({
+    required this.id,
+    required this.title,
+    this.category = '',
+    this.dueDate,
+    this.done = false,
+  });
+
+  bool isOverdue([DateTime? now]) {
+    if (done || dueDate == null) return false;
+    final base = now ?? DateTime.now();
+    final today = DateTime(base.year, base.month, base.day);
+    final due = DateTime(dueDate!.year, dueDate!.month, dueDate!.day);
+    return due.isBefore(today);
+  }
+
+  TodoItem copyWith({
+    String? title,
+    String? category,
+    DateTime? dueDate,
+    bool clearDueDate = false,
+    bool? done,
+  }) =>
+      TodoItem(
+        id: id,
+        title: title ?? this.title,
+        category: category ?? this.category,
+        dueDate: clearDueDate ? null : (dueDate ?? this.dueDate),
+        done: done ?? this.done,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'category': category,
+        'dueDate': dueDate?.toIso8601String(),
+        'done': done,
+      };
+
+  factory TodoItem.fromJson(Map<String, dynamic> j) => TodoItem(
+        id: stringValue(j['id']),
+        title: stringValue(j['title']),
+        category: stringValue(j['category']),
+        dueDate: j['dueDate'] == null
+            ? null
+            : DateTime.tryParse(stringValue(j['dueDate'])),
+        done: boolValue(j['done']),
+      );
 }
